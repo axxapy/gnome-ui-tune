@@ -11,8 +11,8 @@ gettext: ## Generate .mo translation files
 
 dist: gettext ## Prepare zip file for extensions.gnome.org
 	gnome-extensions pack --force --podir=locale --extra-source src --extra-source LICENSE .
-	# pack always compiles schemas; EGO rejects gschemas.compiled for 45+ (shell compiles them itself)
-	zip -d $(uuid).shell-extension.zip schemas/gschemas.compiled
+	# Older pack versions include compiled schemas. Newer ones omit them (zip exit 12: nothing to do).
+	zip -d $(uuid).shell-extension.zip schemas/gschemas.compiled || test $$? -eq 12
 
 schemas: ## Compile glib schemas
 	glib-compile-schemas ./schemas/
