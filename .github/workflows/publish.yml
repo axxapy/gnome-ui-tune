@@ -1,0 +1,47 @@
+name: Submit to GNOME Extensions
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download and verify the published ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          UUID: gnome-ui-tune@itstime.tech
+        shell: bash
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern "$UUID.shell-extension.zip" --output extension.zip -- "$TAG"
+          unzip -p extension.zip metadata.json | jq -e --arg uuid "$UUID" '.uuid == $uuid'
+
+      - name: Submit for review
+        env:
+          EGO_USER: ${{ secrets.EGO_USER }}
+          EGO_PASSWORD: ${{ secrets.EGO_PASSWORD }}
+        shell: bash
+        run: |
+          : "${EGO_USER:?Set the EGO_USER repository secret}"
+          : "${EGO_PASSWORD:?Set the EGO_PASSWORD repository secret}"
+          api=https://extensions.gnome.org/api/v1
+          token=$(jq -n '{login: env.EGO_USER, password: env.EGO_PASSWORD}' |
+            curl -fsS --json @- "$api/accounts/login/" |
+            jq -er '.token.token | strings | select(length > 0)')
+          echo "::add-mask::$token"
+          # As with gnome-extensions upload --accept-tos, both declarations are required.
+          status=$(curl -sS --output response.json --write-out '%{http_code}' \
+            --header @- --form 'source=@extension.zip;type=application/zip' \
+            --form shell_license_compliant=true --form tos_compliant=true \
+            "$api/extensions" <<< "Authorization: Token $token")
+          if [[ "$status" != 201 ]]; then
+            echo "Submission failed (HTTP $status)" >&2
+            jq -c . response.json >&2
+            exit 1
+          fi
