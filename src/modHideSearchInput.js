@@ -23,9 +23,10 @@ export default class extends Mod {
     }
 
     enable() {
-        const onceConnectId = Main.overview.connect('showing', () => {
+        this.showingId = Main.overview.connect('showing', () => {
             this.hide_search()
-            Main.overview.disconnect(onceConnectId)
+            Main.overview.disconnect(this.showingId)
+            this.showingId = null
         })
 
         this.connectedId = Main.overview._overview.controls._searchController.connect('notify::search-active', () => {
@@ -38,6 +39,11 @@ export default class extends Mod {
     }
 
     disable() {
+        if (this.showingId) {
+            Main.overview.disconnect(this.showingId)
+            this.showingId = null
+        }
+
         if (this.connectedId) {
             Main.overview._overview.controls._searchController.disconnect(this.connectedId)
         }
